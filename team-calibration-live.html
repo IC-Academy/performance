@@ -80,7 +80,7 @@ async function detail(id){
   const d=await request('managerTeamEvaluation','?employeeId='+encodeURIComponent(id));
   if(myRequest!==detailRequestId)return; // Ignore responses from an earlier selection.
   $('detail').innerHTML='<div class="detail-header"><h3>'+htmlEscape(d.employee?.name||member?.name||id)+'</h3><p class="small">'+htmlEscape(d.employee?.position||'')+' · Evaluated by '+htmlEscape(d.evaluator?.name||'—')+'</p></div>'+
-  '<div class="ccb-pair">'+window.EDDComplianceBar.html({pending:!!(d.self&&d.self.globalResult5!=null),label:'Self-assessment'})+window.EDDComplianceBar.html({rating:d.leader?.globalResult5,label:'Manager evaluation (official)'})+'</div><p class="small">Historical self-assessment and overall gap are pending reconciliation.</p>'+
+  '<div class="ccb-wrap">'+window.EDDComplianceBar.html({rating:d.leader?.globalResult5,label:'Final result — Manager evaluation (official)'})+'</div>'+
   '<h4>Self-assessment 9-Box</h4>'+boxes(d.self)+'<h4>Manager 9-Box</h4>'+boxes(d.leader)+
   '<h4>Competencies</h4>'+(d.competencies||[]).map(x=>'<div class="row"><b>'+htmlEscape(x.name)+'</b><div class="small">Self: '+fmt(x.selfValue)+' · Manager: '+fmt(x.leaderValue)+'</div></div>').join('')+
   '<h4>Objectives</h4>'+(d.objectives||[]).map(x=>'<div class="row"><b>'+htmlEscape(x.description)+'</b><div class="small">Self compliance: '+fmt(x.self?.compliancePercent)+' · Manager validated: '+fmt(x.leader?.leaderValidatedPercent)+'</div></div>').join('')+
