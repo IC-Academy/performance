@@ -516,6 +516,17 @@
     return n <= 5 ? n * 20 : n;
   }
 
+  // INC-09: visual equivalent only; historical self scores remain pending reconciliation.
+  function cbar(score, opts) {
+    const B = global.EDDComplianceBar;
+    if (!B) return '';
+    return B.html(Object.assign({score, lang: document.documentElement.lang === 'es' ? 'es' : 'en'}, opts || {}));
+  }
+  function cbarSelf(res) {
+    return cbar(null, {pending: !!(res && res.puntajes && res.puntajes.total != null), label:'Self-assessment'});
+  }
+  function cbarPair(selfHtml, leaderHtml) { return '<div class="ccb-pair">'+selfHtml+leaderHtml+'</div>'; }
+
   function averageScore(rows) {
     const values = (rows || []).map((row) => scoreOn100(row)).filter((value) => value !== null);
     return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
@@ -2575,9 +2586,9 @@
 
       <div class="resultado-final">
         <div class="resultado-num" style="color:${nivel.color}">${f1(totalFinal)}</div>
-        <div>${badge(nivel.nivel, null)}<div class="muted">Final score out of 100</div></div>
+        <div>${badge(nivel.nivel, null)}<div class="muted">Original score (points out of 100)</div></div>
       </div>
-      ${progressBar(totalFinal, nivel.color)}
+      <div class="ccb-wrap">${cbar(totalFinal, {label:"Overall result", rating:totalFinal == null ? null : Number(totalFinal)/20}) || progressBar(totalFinal,nivel.color)}</div>
 
       <h3>Results by section</h3>
       <div class="seccion-cards">${seccionesCards}</div>
@@ -2589,6 +2600,7 @@
       ${(()=>{const ae=S.getEvaluacion(col.empleado,periodoId,'autoevaluacion'),le=S.getEvaluacion(col.empleado,periodoId,'lider');if(!ae||!le)return '';const ao=S.getObjetivos(ae.id),lo=S.getObjetivos(le.id).filter(o=>o.ajusteManualLider);return lo.length?`<section class="feedback-objective-adjustments"><div class="feedback-section-title"><span>OBJECTIVES</span><h3>Adjustments made by your manager</h3><p>When your manager's rating differs from the automatic equivalence, you can review the recorded reason here.</p></div>${lo.map(o=>{const a=ao.find(x=>Number(x.index)===Number(o.index));return `<article class="objective-adjustment-card"><div><strong>${esc(a?.descripcion||o.descripcion||'Objective')}</strong><span class="objective-score-change">Achievement ${esc(a?.cumplimiento??'—')}% → Manager ${esc(o.cumplimiento??'—')}% · Equivalence ${esc(o.calificacionAutomatica??a?.calificacion??'—')}/5 → ${esc(o.calificacion)}/5</span></div><p><b>Manager justification:</b> ${esc(o.justificacionLider||'No justification recorded.')}</p></article>`}).join('')}</section>`:''})()}
       <section class="performance-profile-section">
         <div class="performance-profile-head"><div><span class="admin-section-kicker">SELF-ASSESSMENT VS MANAGER</span><h3>Performance comparison</h3><p>Your self-assessment is shown for reference only. The official score and 9-Box classification use the manager's evaluation exclusively.</p></div></div>
+        ${cbarPair(cbarSelf(resAuto), cbar(totalFinal,{label:"Manager evaluation (official)"}))}
         ${renderSectionGapSummary(resAuto,resLider)}
         ${performanceWheelHtml}
         <details class="performance-summary-details"><summary>View comparison radar</summary><div class="feedback-analysis-single"><div><h3>Self-assessment and manager evaluation</h3>${radarHtml}</div></div></details>
@@ -2982,12 +2994,8 @@
     return `
     <div class="card">
       <h2>Comparison — ${esc(col.nombre)}</h2>
-      <div class="kpi-grid kpi-grid-3">
-        ${kpi('Self-assessment score', f1(resAuto?.puntajes?.total))}
-        ${kpi('Manager evaluation score', f1(resLider?.puntajes?.total))}
-        ${kpi('Overall difference', (resAuto?.puntajes?.total - resLider?.puntajes?.total > 0 ? '+' : '') + f1(resAuto?.puntajes?.total - resLider?.puntajes?.total))}
-      </div>
-      <p>Overall gap: ${badge(brechaGeneral.etiqueta, brechaGeneral.etiqueta === 'Aligned' ? 'green' : (brechaGeneral.etiqueta === 'Review' ? 'yellow' : 'red'))}</p>
+      ${cbarPair(cbarSelf(resAuto), cbar(resLider?.puntajes?.total, {label:'Manager evaluation (official)'}))}
+      <p class="muted">Historical self-assessment and overall gap are pending reconciliation.</p>
       <section class="performance-profile-section leader-performance-profile">
         <div class="performance-profile-head"><div><span class="admin-section-kicker">MULTIDIMENSIONAL VIEW</span><h3>Performance profile vs. expected performance</h3><p>The wheel shows where employee and manager are aligned, and in which dimensions both remain far from the expected standard.</p></div></div>
         ${renderSectionGapSummary(resAuto,resLider)}
@@ -3409,7 +3417,7 @@
       return `<section class="calibration-shell">
 <div class="calibration-list-hero"><div><span class="admin-kicker">CALIBRATION</span><h1>Review and calibration</h1>${state.user.perfil === 'calibrador' ? '' : '<p>Employees whose manager evaluation is ready for review and calibration appear here.</p>'}</div><div class="calibration-list-stats">${state.user.perfil === 'calibrador' ? `<div><strong>${rows.length}</strong><span>Assigned</span></div>` : ''}<div><strong>${pending.length}</strong><span>To review</span></div><div><strong>${calibrated.length}</strong><span>Calibrated</span></div></div></div>
         <div class="calibration-card-list">
-        ${rows.map((x) => `<article class="calibration-person-card"><div class="calibration-avatar">${esc(x.name||'').split(' ').slice(0,2).map(v=>v[0]).join('')}</div><div class="calibration-person-main"><div class="calibration-person-title"><strong>${esc(x.name||x.employeeId)}</strong>${badge(statusLabel(x))}</div><span>${esc(x.position||'')} · ${esc(x.area||'')}</span><small>Manager: ${esc(x.leaderName||'—')}</small></div><div class="calibration-score"><span>Result</span><strong>${f1(x.calibratedResult ?? x.leaderResult)}</strong><small>${x.calibratedResult!=null?'Calibrated':'Manager'}</small></div>${x.status==='waiting_leader'?'':`<a class="btn btn-primary btn-sm" href="#/admin/calibracion/${encodeURIComponent(String(x.employeeId||''))}">${x.status==='pending_calibration'?'Calibrate':'Review'}</a>`}</article>`).join('') || '<div class="admin-empty-state">No evaluations available for calibration.</div>'}
+        ${rows.map((x) => `<article class="calibration-person-card"><div class="calibration-avatar">${esc(x.name||'').split(' ').slice(0,2).map(v=>v[0]).join('')}</div><div class="calibration-person-main"><div class="calibration-person-title"><strong>${esc(x.name||x.employeeId)}</strong>${badge(statusLabel(x))}</div><span>${esc(x.position||'')} · ${esc(x.area||'')}</span><small>Manager: ${esc(x.leaderName||'—')}</small></div><div class="calibration-score"><span>Result</span>${(x.calibratedResult ?? x.leaderResult)!=null?cbar(x.calibratedResult ?? x.leaderResult,{variant:"compact"}):"<strong>—</strong>"}<small>${x.calibratedResult!=null?'Calibrated':'Manager'}</small></div>${x.status==='waiting_leader'?'':`<a class="btn btn-primary btn-sm" href="#/admin/calibracion/${encodeURIComponent(String(x.employeeId||''))}">${x.status==='pending_calibration'?'Calibrate':'Review'}</a>`}</article>`).join('') || '<div class="admin-empty-state">No evaluations available for calibration.</div>'}
         </div>
         <p class="backend-read-note">The queue updates as evaluations move through the process.</p>
       </section>`;
@@ -3532,9 +3540,9 @@
 
         return `<section class="calibration-shell calibration-detail-shell calibration-rich-remote">
           <a href="#/admin/calibracion" class="calibration-back">← Back to calibration</a>
-          <div class="calibration-profile-hero"><div class="calibration-avatar large">${esc(item.name||'').split(' ').slice(0,2).map(v=>v[0]).join('')}</div><div class="calibration-profile-copy"><span class="admin-kicker">EXECUTIVE CALIBRATION FILE</span><h1>${esc(item.name||item.employeeId)}</h1><p>${esc(item.position||'')} · ${esc(item.area||'')}</p><div class="calibration-meta"><span>Manager: <b>${esc(item.leaderName||'—')}</b></span><span>Period: <b>${esc(item.periodId||periodoId)}</b></span><span>ID: <b>${esc(item.employeeId)}</b></span></div></div><div class="calibration-final-score"><span>Manager result</span><strong>${f1(item.leaderResult)}</strong>${badge(calibrationDone?'Calibrated':calibrationDraft?'Calibration draft':'Pending calibration', calibrationDone?'green':calibrationDraft?'blue':'yellow')}</div></div>
+          <div class="calibration-profile-hero"><div class="calibration-avatar large">${esc(item.name||'').split(' ').slice(0,2).map(v=>v[0]).join('')}</div><div class="calibration-profile-copy"><span class="admin-kicker">EXECUTIVE CALIBRATION FILE</span><h1>${esc(item.name||item.employeeId)}</h1><p>${esc(item.position||'')} · ${esc(item.area||'')}</p><div class="calibration-meta"><span>Manager: <b>${esc(item.leaderName||'—')}</b></span><span>Period: <b>${esc(item.periodId||periodoId)}</b></span><span>ID: <b>${esc(item.employeeId)}</b></span></div></div><div class="calibration-final-score"><span>Manager result</span>${cbar(item.leaderResult,{variant:"compact"})}${badge(calibrationDone?'Calibrated':calibrationDraft?'Calibration draft':'Pending calibration', calibrationDone?'green':calibrationDraft?'blue':'yellow')}</div></div>
 
-          <div class="calibration-score-grid"><div class="calibration-score-card"><span>Self-assessment</span><strong>${f1(item.selfResult)}</strong><small>Employee self-perception</small></div><div class="calibration-score-card"><span>Manager evaluation</span><strong>${f1(item.leaderResult)}</strong><small>Calibration baseline</small></div><div class="calibration-score-card ${gap!=null&&Math.abs(gap)>=1?'attention':''}"><span>Self vs manager gap</span><strong>${gap==null?'—':(gap>0?'+':'')+f1(gap)}</strong><small>Overall difference</small></div><div class="calibration-score-card success"><span>Calibrated result</span><strong>${item.calibratedResult==null?'—':f1(item.calibratedResult)}</strong><small>${calibrationDone?'Completed':calibrationDraft?'Draft':'Pending'}</small></div></div>
+          <div class="calibration-score-grid"><div class="calibration-score-card"><span>Self-assessment</span><strong>${item.selfResult!=null?"Pending":"—"}</strong><small>${item.selfResult!=null?"Pending reconciliation":"Employee self-perception"}</small></div><div class="calibration-score-card"><span>Manager evaluation</span><strong>${f1(item.leaderResult)}</strong><small>Calibration baseline</small></div><div class="calibration-score-card ${gap!=null&&Math.abs(gap)>=1?'attention':''}"><span>Self vs manager gap</span><strong>—</strong><small>Pending reconciliation</small></div><div class="calibration-score-card success"><span>Calibrated result</span><strong>${item.calibratedResult==null?'—':f1(item.calibratedResult)}</strong><small>${calibrationDone?'Completed':calibrationDraft?'Draft':'Pending'}</small></div></div>
           ${benchmarkHtml}
 
           ${!detailReady?`<article class="admin-panel calibration-loading-detail ${state.remote.detailError?'has-error':''}">${state.remote.detailError?'':`<div class="backend-spinner"></div>`}<div><span class="admin-section-kicker">${state.remote.detailError?'FILE NOT AVAILABLE':'LOADING FILE'}</span><h2>${state.remote.detailError?'We could not load the full details':'Retrieving answers, objectives, and manager context…'}</h2><p>${state.remote.detailError?esc(state.remote.detailError):'The information will be available as soon as loading finishes.'}</p>${state.remote.detailError?`<button class="btn btn-primary btn-sm" onclick="App.reintentarDetalleCalibracion('${esc(item.employeeId)}','${esc(item.evaluationId)}')">Retry loading file</button>`:''}</div></article>`:`
@@ -3608,13 +3616,13 @@
       <div class="calibration-profile-hero">
         <div class="calibration-avatar large">${iniciales}</div>
         <div class="calibration-profile-copy"><span class="admin-kicker">CALIBRATION FILE</span><h1>${esc(col.nombre)}</h1><p>${esc(col.puesto||'')} · ${esc(col.area)} · ${esc(col.ciudad||'')}</p><div class="calibration-meta"><span>Manager: <b>${esc(liderDirecto ? liderDirecto.nombre : '—')}</b></span><span>Tenure: <b>${esc(col.antiguedad||'—')}</b></span></div></div>
-        <div class="calibration-final-score"><span>Current result</span><strong>${f1(resultadoActual)}</strong>${badge(C.clasificarNivel(resultadoActual).nivel,'blue')}</div>
+        <div class="calibration-final-score"><span>Current result</span>${cbar(resultadoActual,{variant:"compact"})}${badge(C.clasificarNivel(resultadoActual).nivel,'blue')}</div>
       </div>
 
       <div class="calibration-score-grid">
-        <div class="calibration-score-card"><span>Self-assessment</span><strong>${f1(resAuto?.puntajes?.total)}</strong><small>Employee self-perception</small></div>
+        <div class="calibration-score-card"><span>Self-assessment</span><strong>${resAuto?.puntajes?.total!=null?"Pending":"—"}</strong><small>Pending reconciliation</small></div>
         <div class="calibration-score-card"><span>Manager evaluation</span><strong>${f1(resLider?.puntajes?.total)}</strong><small>Calibration baseline result</small></div>
-        <div class="calibration-score-card ${Math.abs(diferencia)>=10?'attention':''}"><span>Self vs manager gap</span><strong>${diferencia>0?'+':''}${f1(diferencia)}</strong><small>${esc(t(brechaGeneral.etiqueta))}</small></div>
+        <div class="calibration-score-card ${Math.abs(diferencia)>=10?'attention':''}"><span>Self vs manager gap</span><strong>—</strong><small>Pending reconciliation</small></div>
         <div class="calibration-score-card success"><span>Calibrated result</span><strong>${f1(resultadoActual)}</strong><small>${cal.resultadoCalibrado!==undefined?'Saved by DO':'No adjustment yet'}</small></div>
       </div>
       ${benchmarkHtml}
