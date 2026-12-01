@@ -74,7 +74,7 @@
         const t=teamRowFor(row);
         // "Feedback available" solo si el backend habilita realmente la retroalimentación (existe registro y resultado liberado).
         if(raw==='released'||raw.includes('feedback_released')||raw.includes('result_released')){ if(t&&t.feedbackEnabled===true) cell.innerHTML='<span class="badge workflow-state-action">Feedback available</span>'; }
-        else if(raw.includes('leader_submitted')) cell.innerHTML='<span class="badge badge-yellow">Pending calibration</span>';
+        else if(raw.includes('leader_submitted')) cell.innerHTML='<span class="badge badge-yellow">Pending results release</span>';
         else if(raw.includes('pending_meeting')) cell.innerHTML='<span class="badge workflow-state-action">Pending meeting</span>';
         else if(raw.includes('pending_leader_signature')) cell.innerHTML='<span class="badge badge-red">Pending manager signature</span>';
         else if(raw.includes('pending_employee_signature')) cell.innerHTML='<span class="badge badge-yellow">Pending employee signature</span>';

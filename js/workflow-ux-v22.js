@@ -33,8 +33,8 @@
         }
         if (processIdx >= 0 && cells[processIdx]) {
           const v = lower(txt(cells[processIdx]));
-          if (v.includes('leader_submitted')) cells[processIdx].innerHTML = '<span class="badge badge-yellow">Pending calibration</span>';
-          else if (v.includes('pending_calibration')) cells[processIdx].innerHTML = '<span class="badge badge-yellow">Pending calibration</span>';
+          if (v.includes('leader_submitted')) cells[processIdx].innerHTML = '<span class="badge badge-yellow">Pending results release</span>';
+          else if (v.includes('pending_calibration')) cells[processIdx].innerHTML = '<span class="badge badge-yellow">Pending results release</span>';
           else if (v.includes('feedback_pending') || v.includes('pending_meeting')) cells[processIdx].innerHTML = '<span class="badge badge-yellow">Feedback pending</span>';
           else if (v.includes('pending_leader_signature')) cells[processIdx].innerHTML = '<span class="badge badge-red">Pending your signature</span>';
         }
@@ -130,7 +130,7 @@
     const leader = /leader_submitted/i.test(String(leaderState)) ? 'Evaluation submitted' : (leaderState || '—');
     const processRaw = lower(x.processState || '');
     let process = x.processState || '—';
-    if (/leader_submitted|pending_calibration/.test(processRaw)) process = 'Pending calibration';
+    if (/leader_submitted|pending_calibration/.test(processRaw)) process = 'Pending results release';
     const FB_LABELS = { not_available: '—', pending_creation: 'Preparing', pending_meeting: 'Meeting pending', meeting_confirmed: 'Meeting held', agreements_recorded: 'Agreements recorded', ready_for_leader_signature: 'Ready for signature', pending_employee_signature: 'Employee signature pending', closed: 'Closed', integrity_error: 'Needs review' };
     const feedback = FB_LABELS[x.feedbackState] || x.feedbackState || '—';
     const signature = needsLeaderSignature(x) ? '<span class="badge badge-red">Pending manager</span>' : (x.employeeSignaturePending ? '<span class="badge badge-yellow">Employee pending</span>' : '—');
