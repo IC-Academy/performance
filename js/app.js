@@ -804,6 +804,40 @@
     pending_employee_signature: 'Employee signature pending', closed: 'Closed', integrity_error: 'Needs review'
   };
   function feedbackStateLabel(s) { return FEEDBACK_STATE_LABELS[s] || (s ? String(s) : '—'); }
+  // Cinco estados operativos (derivados de datos reales; no se modifican registros historicos).
+  // ES: Pendiente de evaluación del líder / Pendiente de liberación / Pendiente de firma del líder / Pendiente de firma del colaborador / Evaluación cerrada
+  const OP_STATUS = {
+    pending_manager_evaluation: { label: 'Pending manager evaluation', color: 'yellow' },
+    pending_results_release: { label: 'Pending results release', color: 'blue' },
+    pending_manager_signature: { label: 'Pending manager signature', color: 'red' },
+    pending_employee_signature: { label: 'Pending employee signature', color: 'yellow' },
+    completed: { label: 'Completed', color: 'green' }
+  };
+  const OP_STATUS_ORDER = ['pending_manager_evaluation','pending_results_release','pending_manager_signature','pending_employee_signature','completed'];
+  function opStatusFromFlags(f) {
+    if (f.closed) return 'completed';
+    if (f.leaderSigned) return 'pending_employee_signature';
+    if (f.released) return 'pending_manager_signature';
+    if (f.leaderDone) return 'pending_results_release';
+    return 'pending_manager_evaluation';
+  }
+  function opStatusOfTeamRow(x) {
+    if (x && OP_STATUS[x.operationalStatus]) return x.operationalStatus;
+    const ps = String((x && x.processState && (x.processState.name || x.processState)) || '').toLowerCase();
+    const ls = String((x && x.leaderStatus && (x.leaderStatus.name || x.leaderStatus)) || '');
+    return opStatusFromFlags({ closed: x && (x.feedbackState === 'closed' || ps === 'closed'), leaderSigned: !!(x && x.leaderSigned), released: ps === 'released' || ps === 'closed', leaderDone: /completad/i.test(ls) });
+  }
+  function opStatusOfLocal(empleado, periodoId) {
+    const estado = S.estadoProceso(empleado, periodoId); const cal = S.getCalibracion(empleado, periodoId) || {};
+    const E = D.ESTADOS;
+    return opStatusFromFlags({
+      closed: estado === E.CERRADA || !!(cal.firmaLider && cal.firmaColaborador),
+      leaderSigned: !!cal.firmaLider,
+      released: estado === E.RETRO_PENDIENTE || !!cal.retroHabilitada,
+      leaderDone: [E.PENDIENTE_CALIBRACION, E.CALIBRADA, E.RETRO_PENDIENTE, E.CERRADA].includes(estado)
+    });
+  }
+  function opBadge(key) { const o = OP_STATUS[key]; return o ? badge(o.label, o.color) : '—'; }
   function feedbackPerms(colaboradorId, periodoId) {
     try { const cal = S.getCalibracion(String(colaboradorId), periodoId); return (cal && cal.backendPerms) || null; } catch (_) { return null; }
   }
@@ -1753,7 +1787,7 @@
       <p class="muted">${esc(col.puesto)} · ${esc(col.area)} · ${esc(col.ciudad)}</p>
       <div class="info-grid">
         <div><span class="label">Active period</span><span class="value">${esc(state.periodo.nombre)}</span></div>
-        <div><span class="label">Status</span>${badge(estado)}</div>
+        <div><span class="label">Status</span>${opBadge(opStatusFromFlags({closed:estado===D.ESTADOS.CERRADA,leaderSigned:!!(S.getCalibracion(col.empleado,periodoId)||{}).firmaLider,released:estado===D.ESTADOS.RETRO_PENDIENTE,leaderDone:[D.ESTADOS.PENDIENTE_CALIBRACION,D.ESTADOS.CALIBRADA,D.ESTADOS.RETRO_PENDIENTE,D.ESTADOS.CERRADA].includes(estado)}))}</div>
         <div><span class="label">Direct manager</span><span class="value">${esc(liderDirecto ? liderDirecto.nombre : (col.liderNombre || '—'))}</span></div>
         <div><span class="label">Self-assessment deadline</span><span class="value">${state.periodo.fechaLimiteAutoevaluacion}${vencida ? ' ' + badge('Vencida', 'red') : ''}</span></div>
       </div>
@@ -2452,7 +2486,7 @@
    */
   function viewRetroalimentacion(col, periodoId, estado) {
     if (estado !== D.ESTADOS.RETRO_PENDIENTE && estado !== D.ESTADOS.CERRADA) {
-      return `<div class="card"><h2>Feedback</h2><p class="muted">Your feedback is not available yet. Current status: ${badge(estado)}</p></div>`;
+      return `<div class="card"><h2>Feedback</h2><p class="muted">Your feedback is not available yet. Current status: ${opBadge(opStatusFromFlags({closed:estado===D.ESTADOS.CERRADA,leaderSigned:false,released:false,leaderDone:[D.ESTADOS.PENDIENTE_CALIBRACION,D.ESTADOS.CALIBRADA].includes(estado)}))}</p></div>`;
     }
     const cal = S.getCalibracion(col.empleado, periodoId);
     const liderEval = S.getEvaluacion(col.empleado, periodoId, 'lider');
@@ -2660,7 +2694,12 @@
     const pendingEval = team.filter(x => teamState.needsLeaderEvaluation(x) && x.readOnly !== true).length;
     const pendingLeaderSignature = team.filter(x => x.readOnly !== true && x.leaderSignaturePending === true && x.canSignAsLeader === true).length;
     const pendingEmployeeSignature = team.filter(x => x.employeeSignaturePending).length;
-    return `<section class="backend-live-section">${readOnlyBanner}<div class="kpi-grid">${kpi('Employees',team.length)}${kpi('Pending evaluations',pendingEval,pendingEval?'yellow':'gray')}${kpi('Pending manager signature',pendingLeaderSignature,pendingLeaderSignature?'red':'gray')}${kpi('Pending employee signature',pendingEmployeeSignature,pendingEmployeeSignature?'yellow':'gray')}</div><div class="card"><div class="admin-panel-head"><div><span class="admin-section-kicker">TRACKING</span><h2>${soloFirmas?'Pending signatures':soloPendientes?'Pending evaluations':'My team'}</h2><p>Review your team's progress and the actions that require follow-up.</p></div><div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center"><button class="btn btn-outline btn-sm" onclick="App.recargarBackend()">Refresh</button></div></div><div class="admin-table-wrap"><table class="table"><thead><tr><th>Name</th><th>Position</th><th>Area</th><th>Self-assessment</th><th>Manager evaluation</th><th>Process</th><th>Feedback</th><th>Signature</th><th></th></tr></thead><tbody>${team.map(x=>{const evaluationId=teamState.evaluationId(x);const roRow=x.readOnly===true||sharedAccess;const canEvaluate=!roRow&&teamState.needsLeaderEvaluation(x);const leaderDone=teamState.leaderDone(x);return `<tr><td><div class="backend-person-cell"><strong>${esc(x.name||x.employeeName||x.employeeId)}</strong><small>${esc(x.employeeId||'')}</small></div></td><td>${esc(x.position||'—')}</td><td>${esc(x.area||'—')}</td><td>${badge(teamState.valueOf(teamState.selfStatus(x))||'—')}</td><td>${badge(teamState.valueOf(teamState.leaderStatus(x))||'—')}</td><td>${badge(teamState.valueOf(x.processState)||'—')}</td><td>${badge(feedbackStateLabel(x.feedbackState))}</td><td>${x.leaderSignaturePending?badge('Manager pending','red'):x.employeeSignaturePending?badge('Employee pending','yellow'):'—'}</td><td>${roRow?'<span class="badge badge-gray">Read-only</span>':canEvaluate?`<button class="btn btn-primary btn-sm" onclick="App.abrirEvaluacionLider('${esc(x.employeeId)}','${esc(evaluationId)}')">Evaluate</button>`:leaderTeamActionHtml(x,evaluationId,leaderDone&&evaluationId?`<button class="btn btn-outline btn-sm" onclick="App.abrirComparacionLider('${esc(x.employeeId)}','${esc(evaluationId)}')">View progress</button>`:'<span class="muted">Awaiting self-assessment</span>')}</td></tr>`}).join('')||`<tr><td colspan="9" class="muted">${soloFirmas?'No agreements are pending your signature. After the meeting is confirmed and the agreements are released, they appear here.':soloPendientes?'You have no pending evaluations at this time.':'No active direct reports are assigned to you for this period.'}</td></tr>`}</tbody></table></div><p class="backend-read-note">Information is updated as each stage of the process progresses.</p></div>${!soloFirmas&&!soloPendientes?'<section class="card" style="margin-top:20px;padding:0;overflow:hidden"><iframe title="My Team · Team Insights and 9-Box" src="team-calibration-live.html?v=20261125-hierarchy-v1" loading="lazy" style="display:block;width:100%;height:1080px;border:0;background:#f4f7fa" referrerpolicy="same-origin"></iframe></section>':''}</section>`;
+    const opAll = team.map(x => ({ x, op: opStatusOfTeamRow(x) }));
+    const opCount = (k) => opAll.filter(r => r.op === k).length;
+    const opFilter = OP_STATUS[state.teamStatusFilter] ? state.teamStatusFilter : '';
+    if (opFilter) team = opAll.filter(r => r.op === opFilter).map(r => r.x);
+    const filterBar = `<div class="status-filter" role="group" aria-label="Filter by status" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"><button type="button" class="btn btn-sm ${opFilter?'btn-outline':'btn-primary'}" onclick="App.setTeamStatusFilter('')">All (${opAll.length})</button>${OP_STATUS_ORDER.map(k=>`<button type="button" class="btn btn-sm ${opFilter===k?'btn-primary':'btn-outline'}" onclick="App.setTeamStatusFilter('${k}')">${esc(OP_STATUS[k].label)} (${opCount(k)})</button>`).join('')}</div>`;
+    return `<section class="backend-live-section">${readOnlyBanner}<div class="kpi-grid">${kpi('Employees',opAll.length)}${OP_STATUS_ORDER.map(k=>kpi(OP_STATUS[k].label,opCount(k),opCount(k)?OP_STATUS[k].color:'gray')).join('')}</div><div class="card"><div class="admin-panel-head"><div><span class="admin-section-kicker">TRACKING</span><h2>${soloFirmas?'Pending signatures':soloPendientes?'Pending evaluations':'My team'}</h2><p>Review your team's progress and the actions that require follow-up.</p></div><div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center"><button class="btn btn-outline btn-sm" onclick="App.recargarBackend()">Refresh</button></div></div>${filterBar}<div class="admin-table-wrap"><table class="table"><thead><tr><th>Name</th><th>Position</th><th>Area</th><th>Self-assessment</th><th>Manager evaluation</th><th>Status</th><th>Feedback</th><th>Signature</th><th></th></tr></thead><tbody>${team.map(x=>{const evaluationId=teamState.evaluationId(x);const roRow=x.readOnly===true||sharedAccess;const canEvaluate=!roRow&&teamState.needsLeaderEvaluation(x);const leaderDone=teamState.leaderDone(x);return `<tr><td><div class="backend-person-cell"><strong>${esc(x.name||x.employeeName||x.employeeId)}</strong><small>${esc(x.employeeId||'')}</small></div></td><td>${esc(x.position||'—')}</td><td>${esc(x.area||'—')}</td><td>${badge(teamState.valueOf(teamState.selfStatus(x))||'—')}</td><td>${badge(teamState.valueOf(teamState.leaderStatus(x))||'—')}</td><td>${opBadge(opStatusOfTeamRow(x))}</td><td>${badge(feedbackStateLabel(x.feedbackState))}</td><td>${x.leaderSignaturePending?badge('Manager pending','red'):x.employeeSignaturePending?badge('Employee pending','yellow'):'—'}</td><td>${roRow?'<span class="badge badge-gray">Read-only</span>':canEvaluate?`<button class="btn btn-primary btn-sm" onclick="App.abrirEvaluacionLider('${esc(x.employeeId)}','${esc(evaluationId)}')">Evaluate</button>`:leaderTeamActionHtml(x,evaluationId,leaderDone&&evaluationId?`<button class="btn btn-outline btn-sm" onclick="App.abrirComparacionLider('${esc(x.employeeId)}','${esc(evaluationId)}')">View progress</button>`:'<span class="muted">Awaiting self-assessment</span>')}</td></tr>`}).join('')||`<tr><td colspan="9" class="muted">${soloFirmas?'No feedback records are pending your signature. Once the results are released, they appear here.':soloPendientes?'You have no pending evaluations at this time.':'No active direct reports are assigned to you for this period.'}</td></tr>`}</tbody></table></div><p class="backend-read-note">Information is updated as each stage of the process progresses.</p></div>${!soloFirmas&&!soloPendientes?'<section class="card" style="margin-top:20px;padding:0;overflow:hidden"><iframe title="My Team · Team Insights and 9-Box" src="team-calibration-live.html?v=20261125-hierarchy-v1" loading="lazy" style="display:block;width:100%;height:1080px;border:0;background:#f4f7fa" referrerpolicy="same-origin"></iframe></section>':''}</section>`;
   }
 
   function viewLiderDashboard(lider, periodoId, soloPendientes, soloFirmas) {
@@ -4492,8 +4531,10 @@
         }
       }
     },
+    setTeamStatusFilter(v){ state.teamStatusFilter = v || ''; render(); },
     limpiarFirma(canvasId){ const c=document.getElementById(canvasId); if(!c)return; const ctx=c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height); },
     async firmarRetroalimentacion(role,colaboradorId,periodoId,canvasId){
+      if(state.signingInFlight){return;}
       const cal=S.getCalibracion(colaboradorId,periodoId), c=document.getElementById(canvasId);
       const perfil=state.user&&state.user.perfil;
       if((role==='lider'&&perfil!=='lider')||(role==='colaborador'&&perfil!=='colaborador')){showNotice('This signature must be completed from the corresponding personal portal.','warning');return;}
@@ -4509,6 +4550,9 @@
       const blank=document.createElement('canvas');blank.width=c.width;blank.height=c.height;
       if(c.toDataURL()===blank.toDataURL()){showNotice('Sign inside the box before confirming.','warning');return;}
       const now=new Date().toISOString(), data=c.toDataURL('image/png');
+      state.signingInFlight=true;
+      const signBtns=Array.from(document.querySelectorAll('button[onclick*="firmarRetroalimentacion"]'));
+      signBtns.forEach(b=>{b.disabled=true;b.setAttribute('aria-busy','true');b.classList.add('is-submitting');});
       try {
         if(apiWriteMode()){
           const feedbackId=cal.feedbackId;
@@ -4524,6 +4568,7 @@
         if(apiWriteMode()) { try { if(role==='colaborador') await ensureOwnRemoteDetail(true); else { const ev=S.getEvaluacion(colaboradorId,periodoId,'autoevaluacion'); const bid=ev&&ev.backendId; if(bid) await refreshFeedbackDetail(bid,colaboradorId,S.getEvaluacion(colaboradorId,periodoId,'lider')); } } catch(e){console.warn('Refresh post-firma',e);} }
         render();
       } catch(e){ showNotice(e&&e.message?e.message:'Unable to record the signature.','warning'); }
+      finally { state.signingInFlight=false; signBtns.forEach(b=>{ if(document.body.contains(b)){b.disabled=false;b.removeAttribute('aria-busy');b.classList.remove('is-submitting');} }); }
     },
     descargarRetroalimentacion(colaboradorId,periodoId){ const html=buildRetroDocument(colaboradorId,periodoId); if(!html){showNotice('There is not enough information to generate the record.','warning');return;} const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`feedback-${colaboradorId}-${periodoId}.html`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000); },
     imprimirRetroalimentacion(colaboradorId,periodoId){ const html=buildRetroDocument(colaboradorId,periodoId); if(!html){showNotice('There is not enough information to generate the record.','warning');return;} const w=window.open('','_blank','noopener,noreferrer');if(!w){showNotice('Allow pop-up windows to print the record.','warning');return;}w.document.open();w.document.write(html);w.document.close();setTimeout(()=>{w.focus();w.print();},350); },
