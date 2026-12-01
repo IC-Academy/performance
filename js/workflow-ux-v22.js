@@ -56,7 +56,7 @@
           btn.classList.add('workflow-action-primary');
           if (/pendiente.*firma|lista para firma|firma.*l[ií]der|pending.*signature|manager pending|ready for signature/.test(rowText)) setButtonText(btn, 'Sign now →');
           else if (/retroalimentaci[oó]n.*pendiente|pendiente.*reuni[oó]n|en revisi[oó]n con colaborador|feedback pending|meeting pending/.test(rowText)) setButtonText(btn, 'Continue feedback →');
-          else if (/pendiente de calibraci[oó]n|pending calibration|leader_submitted/.test(rowText) && location.hash.indexOf('/admin/') !== -1) setButtonText(btn, 'Calibrate now →');
+          else if (/pendiente de calibraci[oó]n|pending calibration|leader_submitted/.test(rowText) && location.hash.indexOf('/admin/') !== -1) setButtonText(btn, 'View progress →');
           else setButtonText(btn, 'View progress →');
         }
         if (label === 'evaluar' || label === 'evaluate') {
@@ -182,7 +182,10 @@
     if (!hasSession() || location.hash.indexOf('/admin/') === -1) return;
     const data = await getAdminCalibration(false);
     const pending = data && Array.isArray(data.pending) ? data.pending : [];
-    setNavBadge(findNavItem(/^Calibration/i), pending.length, 'attention');
+    
+    // IC ADMIN no contempla calibración humana: sin alerta ni acción 'Calibrate now'.
+    return;
+    // eslint-disable-next-line no-unreachable
     if (!pending.length) return;
     const host = document.querySelector('.admin-premium-shell, .admin-panel, main, #app-root');
     if (host && !document.querySelector('.workflow-admin-alert')) {

@@ -1217,7 +1217,7 @@
     const perfiles = perfilesDisponibles(u);
     const cards = {
       calibrador: { icon:'C', title:'Calibration', kicker:'ASSIGNED REVIEWS', desc:'', action:'Enter calibration' },
-      administrador: { icon:'A', title:'Administrator', kicker:'CYCLE MANAGEMENT', desc:'Review overall progress, calibrate results, and manage the evaluation process.', action:'Enter as administrator' },
+      administrador: { icon:'A', title:'Administrator', kicker:'CYCLE MANAGEMENT', desc:'Review overall progress, review results, and manage the evaluation process.', action:'Enter as administrator' },
       lider: { icon:'L', title:'Manager', kicker:'TEAM MANAGEMENT', desc:'Evaluate your team, hold feedback sessions, and follow up on signatures and agreements.', action:'Enter as manager' },
       colaborador: { icon:'C', title:'Employee', kicker:'MY PERFORMANCE', desc:'Complete your self-assessment and review your results and personal feedback.', action:'Enter as employee' }
     };
@@ -1778,7 +1778,7 @@
     } else if (estado === D.ESTADOS.RETRO_PENDIENTE || estado === D.ESTADOS.CERRADA) {
       accion = `<a class="btn btn-primary" href="${personalRoute('retroalimentacion')}">View my feedback</a>`;
     } else {
-      accion = `<p class="muted">Your self-assessment was submitted. The process continues with your manager's evaluation and DO calibration.</p>`;
+      accion = `<p class="muted">Your self-assessment was submitted. The process continues with your manager's evaluation and the release of your results.</p>`;
     }
 
     return `
@@ -3091,7 +3091,7 @@
     }
 
     return `<section class="admin-premium-shell backend-admin-premium">
-      <div class="admin-premium-hero"><div><span class="admin-kicker">ORGANIZATIONAL DEVELOPMENT PANEL</span><h1>Performance Evaluation</h1><p>End-to-end tracking of the evaluation, calibration, feedback, and closure cycle.</p></div><div class="admin-hero-progress progress-${semaforoAvance}"><div class="admin-progress-value">${avance.toFixed(0)}%</div><div><strong>Cycle progress</strong><span>${cerradas} of ${total} evaluations closed</span></div></div></div>
+      <div class="admin-premium-hero"><div><span class="admin-kicker">ORGANIZATIONAL DEVELOPMENT PANEL</span><h1>Performance Evaluation</h1><p>End-to-end tracking of the evaluation, results release, feedback, and closure cycle.</p></div><div class="admin-hero-progress progress-${semaforoAvance}"><div class="admin-progress-value">${avance.toFixed(0)}%</div><div><strong>Cycle progress</strong><span>${cerradas} of ${total} evaluations closed</span></div></div></div>
       <div class="admin-metric-switcher" role="tablist" aria-label="Metric type">${metricTabs.map(([id,label])=>`<button type="button" class="admin-metric-tab ${state.adminKpiGroup===id?'active':''}" onclick="App.setAdminKpiGroup('${id}')">${label}</button>`).join('')}</div>
       <div class="admin-kpi-grid admin-kpi-grid-focused">
         ${state.adminKpiGroup==='avance'?`<div class="admin-kpi-card"><span>Employees to evaluate</span><strong>${total}</strong><small>Employees in this cycle</small></div><div class="admin-kpi-card"><span>Self-assessments</span><strong>${selfDone}/${total}</strong><small>${selfPending} pending</small></div><div class="admin-kpi-card"><span>Manager evaluations</span><strong>${leaderDone}/${total}</strong><small>${leaderPending} pending</small></div><div class="admin-kpi-card"><span>Cycle closure</span><strong>${cerradas}/${total}</strong><small>${avance.toFixed(0)}% closed</small></div>`:''}
