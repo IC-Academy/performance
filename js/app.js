@@ -2580,10 +2580,6 @@
         </div>
       </div>
 
-      <div class="resultado-final">
-        <div class="resultado-num" style="color:${nivel.color}">${f1(totalFinal)}</div>
-        <div>${badge(nivel.nivel, null)}<div class="muted">Original score (points out of 100)</div></div>
-      </div>
       <div class="ccb-wrap">${cbar(totalFinal, {label:"Overall result", rating:totalFinal == null ? null : Number(totalFinal)/20}) || progressBar(totalFinal,nivel.color)}</div>
 
       <h3>Results by section</h3>
